@@ -1,0 +1,16 @@
+{
+  "name": "Krone spielen",
+  "short_name": "Krone",
+  "start_url": "/krone/",
+  "scope": "/krone/",
+  "display": "standalone",
+  "background_color": "#1b1212",
+  "theme_color": "#8c0d20",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
