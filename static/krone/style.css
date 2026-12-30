@@ -88,6 +88,18 @@ dialog .res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;a
 @media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero svg{max-height:270px}}
 @media(max-width:420px){nav a{padding-inline:7px;font-size:15px}.way li{font-size:22px;padding:6px 7px}.way{gap:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Handy quer, auch zum Spiegeln auf den Fernseher: Anzeige links, Tasten rechts, kein Scrollen */
+@media(orientation:landscape) and (max-height:500px){
+.live{height:100vh;height:100dvh;min-height:0;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto minmax(0,1fr) auto}
+.side{display:contents}.log{display:none}
+.bar{grid-column:1/-1;grid-row:1;padding:0 8px}.bar button{min-height:36px;padding:4px 10px}
+.pl{grid-column:1;grid-row:2}.way{grid-column:1;grid-row:3;min-height:54px;padding:4px 12px;flex-wrap:nowrap}
+.pl section{padding:6px 14px;gap:0}.pl h2{font-size:24px}.pl dl{gap:0 10px;height:44px;align-content:flex-end}.pl dt{font-size:13px}.pl dd{font-size:19px}
+.rest{font-size:min(20vw,46vh)}
+.pad{grid-column:2;grid-row:2/4;display:flex;flex-direction:column;gap:4px;padding:4px 6px 6px}
+.pad>div{gap:4px;grid-auto-rows:minmax(0,1fr);flex:1 1 0}.pad .q{flex-grow:2}.pad .k{flex-grow:4}.pad .d{flex-grow:3}
+.pad button{min-height:0;height:auto;font-size:20px}.pad .k .w,.pad .m button{font-size:16px}
+}
 /* Portfolio: Inter statt Saira */
 h1,h2,h3{letter-spacing:-.02em}h1{font-size:clamp(29px,5vw,44px)}h2{font-size:24px}h3{font-size:19px}
 .rest{font-size:clamp(58px,min(20vw,17vh),180px);letter-spacing:-.05em}
@@ -98,3 +110,5 @@ h1,h2,h3{letter-spacing:-.02em}h1{font-size:clamp(29px,5vw,44px)}h2{font-size:24
 .match strong{font-size:18px}.duel div{font-size:18px}#toast{font-size:18px}
 @media(min-width:900px){.rest{font-size:clamp(90px,13.5vw,230px)}}
 @media(max-width:420px){.way li{font-size:16px;padding:7px 6px}nav a{font-size:14px}table{font-size:14px}th{font-size:12px;padding:6px 3px}td{padding-inline:3px}}
+@media(orientation:landscape) and (max-height:500px){.rest{font-size:min(13.5vw,40vh)}.pl h2{font-size:19px}.pl dt{font-size:12px}.pl dd{font-size:15px}.pl dl{gap:0 8px}
+.pad button{font-size:17px}.pad .k .w,.pad .m button{font-size:12px}.pad .gold{font-size:14px}.way li{font-size:18px}}
