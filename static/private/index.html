@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Private</title>
+<style>
+  :root { color-scheme: light dark; --page: #eaf0f7; --ink: #0d1b3e; --field: #fff; --edge: #4a5878; --go: #1f5fbf; --on: #fff; --bad: #a83b00; }
+  @media (prefers-color-scheme: dark) { :root { --page: #091127; --ink: #e6ecf8; --field: #0f1a33; --edge: #a3b1cd; --go: #5b93ea; --on: #091127; --bad: #f0935a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--page); color: var(--ink); font: 1.125rem/1.5 'STIX Two Text', Georgia, serif; }
+  form { width: min(23rem, 100vw - 2.5rem); }
+  label { display: block; font-size: 1.5rem; margin-bottom: .7rem; }
+  input, button { font: inherit; width: 100%; padding: .6rem .8rem; border-radius: 6px; }
+  input { background: var(--field); color: inherit; border: 1px solid var(--edge); }
+  button { margin-top: .7rem; border: 0; background: var(--go); color: var(--on); cursor: pointer; }
+  button:disabled { opacity: .65; cursor: progress; }
+  :focus-visible { outline: 3px solid var(--bad); outline-offset: 2px; }
+  p { min-height: 3em; margin: .7rem 0 0; color: var(--bad); }
+  .user { position: absolute; left: -999px; }
+</style>
+</head>
+<body>
+<form id="f">
+  <input class="user" type="text" name="username" value="notes" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+  <label for="p">Passphrase</label>
+  <input id="p" type="password" name="password" autocomplete="current-password" required autofocus>
+  <button id="b">Open</button>
+  <p id="m" role="alert"></p>
+</form>
+<script>
+(() => {
+  const get = async (path) => {
+    const r = await fetch(path, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('network');
+    return r;
+  };
+  const open = async (key, buf) =>
+    crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 0, 12) }, key, new Uint8Array(buf, 12));
+  const field = document.getElementById('p'), button = document.getElementById('b'), msg = document.getElementById('m');
+
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.textContent = '';
+    button.disabled = true;
+    button.textContent = 'Opening';
+    try {
+      const [meta, sealed] = await Promise.all([get('meta.json').then((r) => r.json()), get('page.bin').then((r) => r.arrayBuffer())]);
+      const salt = Uint8Array.from(atob(meta.salt), (c) => c.charCodeAt(0));
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(field.value.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: meta.iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      const { page, files } = JSON.parse(new TextDecoder().decode(await open(key, sealed)));
+      const urls = {};
+      window.vaultFile = async (name) => (urls[name] ??= URL.createObjectURL(
+        new Blob([await open(key, await (await get(files[name].id)).arrayBuffer())], { type: 'application/pdf' })));
+      document.open();
+      document.write(page);
+      document.close();
+    } catch (err) {
+      msg.textContent = err.name === 'OperationError' ? 'That passphrase does not open this page. Check for typos and try again.'
+        : 'The page could not be loaded. Check your connection and try again.';
+      button.disabled = false;
+      button.textContent = 'Open';
+      field.select();
+    }
+  });
+})();
+</script>
+</body>
+</html>
