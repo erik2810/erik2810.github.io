@@ -1,4 +1,4 @@
-// Speicher: Claude-Datenbank, falls vorhanden, sonst localStorage.
+// Speicher: Claude-Datenbank oder Firebase (über `connect`), sonst localStorage.
 // Jede Eingabe liegt zuerst lokal im Postausgang, damit bei schlechtem Netz nichts verloren geht.
 const CACHE = 'krone-cache', OUT = 'krone-outbox', COLS = ['krone', 'matches'];
 const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -51,13 +51,16 @@ async function flush() {
   if (wait) setTimeout(flush, wait);
 }
 export const pending = () => Object.keys(outbox).length;
-export async function init(cb) {
+/** `connect` liefert eine Datenbank oder null; ohne `connect` gilt die Claude-Datenbank, falls es sie gibt. */
+export async function init(cb, connect) {
   notify = cb;
-  if (!window.claude?.use) return;
+  const open = connect || (window.claude?.use ? () => window.claude.use('db') : null);
+  if (!open) return;
   status.mode = 'connecting'; status.ready = Object.keys(docs).length > 0;
   const timer = setTimeout(() => { status.late = true; notify(); }, 10000);
-  try { db = await window.claude.use('db'); } catch { db = null; }
-  if (!db) { clearTimeout(timer); status.mode = 'offline'; status.ready = true; notify(); return; }
+  try { db = await open(); } catch { db = null; }
+  // Ohne Firebase-Verbindung keine leere Saison anbieten: sie würde später die echte überschreiben.
+  if (!db) { clearTimeout(timer); status.mode = 'offline'; status.ready = !connect || Object.keys(docs).length > 0; status.late = !status.ready; notify(); return; }
   status.mode = 'online';
   for (const col of COLS) db.collection(col).onSnapshot(snap => {
     if (snap.metadata.fromCache && !snap.docs.length) return;
@@ -65,5 +68,19 @@ export async function init(cb) {
     for (const d of snap.docs) remote[col + '/' + d.id] = d.data();
     if (!snap.metadata.fromCache) seen.add(col);
     if (seen.size === COLS.length) { clearTimeout(timer); status.late = false; status.ready = true; merge(); flush(); notify(); }
-  }, () => { clearTimeout(timer); status.mode = 'offline'; status.ready = true; notify(); });
+  }, () => { clearTimeout(timer); status.mode = 'offline'; status.ready = !connect || Object.keys(docs).length > 0; status.late = !status.ready; notify(); });
 }
+
+const BACKUP = 'krone-local-backup', CLOUD = 'krone-cloud';
+/** Beim ersten Wechsel auf die gemeinsame Speicherung: bisherige Gerätedaten beiseitelegen, nicht vermischen. */
+export function enterCloud() {
+  try {
+    if (localStorage.getItem(CLOUD)) return;
+    if (Object.keys(docs).length) localStorage.setItem(BACKUP, JSON.stringify(docs));
+    localStorage.setItem(CLOUD, '1');
+  } catch { return; }
+  docs = {}; save(CACHE, docs);
+}
+export const backup = () => { const b = load(BACKUP); return b['krone/meta'] ? b : null; };
+/** Abmelden: Kopie auf diesem Gerät entfernen. */
+export function forget() { docs = {}; outbox = {}; save(CACHE, docs); save(OUT, outbox); }

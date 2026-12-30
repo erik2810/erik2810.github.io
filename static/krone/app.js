@@ -1,5 +1,6 @@
 import * as E from './engine.js';
 import * as Store from './store.js';
+import { firebaseConfig, groupEmail } from './firebase-config.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -8,6 +9,8 @@ const f1 = n => n == null ? '-' : n.toFixed(1).replace('.', ',');
 const pct = n => n == null ? '-' : Math.round(n) + ' %';
 const DART = d => d === 'M' ? '0' : d === 'D25' ? 'Bull' : d === 'S25' ? '25' : d[0] === 'S' ? d.slice(1) : d;
 
+const cloudOn = !!firebaseConfig && !window.claude?.use;
+let cloud = null, needLogin = false;
 const ui = { buf: '', cur: [], mult: 'S', mode: pref('mode') || 'sum', voice: pref('voice') || 'en', day: null, scope: 'cur', view: null };
 
 /* ---------- Daten ---------- */
@@ -67,7 +70,7 @@ function viewSeason() {
   let head, sub, extra = '';
   if (S.champion !== null) { head = `${esc(n[S.champion])} holt die Saison ${no}`; sub = S.tie ? 'Entschieden im Finale.' : `Mit ${S.stats[S.champion].points} Punkten nach ${E.DAYS} Spieltagen.`; extra = '<button class="gold" data-act="next">Nächste Saison starten</button>'; }
   else if (S.tie) { head = 'Es kommt zum Finale'; sub = `${esc(n[S.finalists[0]])} und ${esc(n[S.finalists[1]])} sind nach ${E.DAYS} Spieltagen punktgleich.`; }
-  else { head = `Saison ${no}, Krone ${S.currentDay} von ${E.DAYS}`; sub = !S.done ? 'Alle starten bei null. Wirf das erste Match an.' : lead.length === 1 ? `${esc(n[lead[0]])} führt mit ${S.stats[lead[0]].points} Punkten. ${left}` : `${lead.map(i => esc(n[i])).join(' und ')} liegen gleichauf. ${left}`; }
+  else { head = `Saison ${no}, Krone ${S.currentDay} von ${E.DAYS}`; sub = !S.done ? 'Alle starten bei null. Wirf das erste Match an.' : lead.length === 1 ? `${esc(n[lead[0]])} führt mit ${S.stats[lead[0]].points} ${S.stats[lead[0]].points === 1 ? 'Punkt' : 'Punkten'}. ${left}` : `${lead.map(i => esc(n[i])).join(' und ')} liegen gleichauf. ${left}`; }
   const order = [0, 1, 2].map(i => (i + d - 1) % 3);
   const king = day.done === 3 ? `<p class="note">${day.king === null ? 'Jeder hat einmal gewonnen, die Tageskrone bleibt liegen.' : esc(n[day.king]) + ' hat die Tageskrone.'}</p>` : '';
   const sgn = (a, b) => (a - b > 0 ? '+' : '') + (a - b);
@@ -113,12 +116,18 @@ function viewStats() {
 const nameFields = n => [0, 1, 2].map(i => `<label for="n${i}">Spieler ${i + 1}<input id="n${i}" maxlength="14" required autocomplete="off" value="${esc(n[i] || '')}"></label>`).join('');
 function viewSetup() {
   const m = meta();
-  if (!m) { app.innerHTML = `<div class="band hero" style="flex:1"><div><h1>Wer spielt um die Krone?</h1><p>Drei Namen, dann kann das erste Match starten.</p><form id="setup">${nameFields([])}<button class="gold">Saison 1 starten</button></form></div>${crown(E.season(1, []), ['', '', ''])}</div>`; return; }
+  if (!m) { app.innerHTML = `<div class="band hero" style="flex:1"><div><h1>Wer spielt um die Krone?</h1><p>Drei Namen, dann kann das erste Match starten.</p>${Store.backup() && cloudOn ? '<p><button class="line" data-act="restore">Saison von diesem Gerät übernehmen</button></p>' : ''}<form id="setup">${nameFields([])}<button class="gold">Saison 1 starten</button></form></div>${crown(E.season(1, []), ['', '', ''])}</div>`; return; }
   app.innerHTML = `<div class="band two"><section><h2>Spieler</h2><form id="setup">${nameFields(names())}<button class="gold">Namen speichern</button></form>
   <h2 style="margin-top:36px">Ansager</h2><label for="voice">Sprache<select id="voice">${[['en', 'Englisch, wie im TV'], ['de', 'Deutsch'], ['off', 'Aus']].map(([v, l]) => `<option value="${v}" ${ui.voice === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><p style="margin-top:12px"><button class="line" data-act="testvoice">Ansage testen</button></p></section>
   <section><h2>So wird gespielt</h2><p>501 mit Doppel-Aus. Ein Satz geht an den, der zuerst 3 Legs hat (Best of 5), das Match an den, der zuerst 2 Sätze hat (Best of 3).</p><p>Pro Krone spielt jeder gegen jeden, also 3 Matches. Jeder Sieg bringt einen Punkt. Nach ${E.DAYS} Kronen ist die Saison vorbei.</p><p>Sind Platz 1 und 2 punktgleich, gibt es ein Finale. Sind alle drei gleich, bestimmen Satzdifferenz, Legdifferenz und Average die beiden Finalisten.</p>
-  <h2 style="margin-top:36px">Sicherung</h2><p>Kopiere alle Daten als Text und bewahre ihn auf. Über Einspielen kommen sie zurück.</p>${Store.status.mode === 'local' ? '<p>Alles liegt nur in diesem Browser auf diesem Gerät. Tragt deshalb immer am selben Gerät ein, legt die Seite auf den Startbildschirm und spielt von dort. Safari kann Daten sonst nach einer Woche ohne Besuch löschen. Eine Kopie nach jeder Krone schadet nie.</p>' : ''}<div class="row"><button class="line" data-act="copy">Daten kopieren</button><button class="line" data-act="import">Daten einspielen</button></div></section></div>`;
+  <h2 style="margin-top:36px">Sicherung</h2><p>Kopiere alle Daten als Text und bewahre ihn auf. Über Einspielen kommen sie zurück.</p>${Store.status.mode === 'local' ? '<p>Alles liegt nur in diesem Browser auf diesem Gerät. Tragt deshalb immer am selben Gerät ein, legt die Seite auf den Startbildschirm und spielt von dort. Safari kann Daten sonst nach einer Woche ohne Besuch löschen. Eine Kopie nach jeder Krone schadet nie.</p>' : ''}${cloudOn ? '<p>Alle Geräte mit dem Gruppenpasswort sehen dieselbe Saison. Tragt ein Match immer nur auf einem Gerät ein, die anderen schauen live zu.</p>' : ''}<div class="row"><button class="line" data-act="copy">Daten kopieren</button><button class="line" data-act="import">Daten einspielen</button>${cloudOn ? (Store.backup() ? '<button class="line" data-act="restore">Frühere Daten dieses Geräts</button>' : '') + '<button class="line" data-act="logout">Abmelden</button>' : ''}</div></section></div>`;
 }
+
+function viewLogin() {
+  app.innerHTML = `<div class="band hero" style="flex:1"><div><h1>Krone spielen</h1><p>Mit dem Gruppenpasswort siehst du die gemeinsame Saison. Du brauchst es auf jedem Gerät nur einmal.</p>
+  <form id="login"><input type="text" name="username" autocomplete="username" value="${esc(groupEmail)}" hidden><label for="pw">Gruppenpasswort<input id="pw" type="password" autocomplete="current-password" required></label><button class="gold">Anmelden</button></form></div>${crown(E.season(1, []), ['', '', ''])}</div>`;
+}
+const LOGIN_ERR = { 'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten.', 'auth/network-request-failed': 'Keine Verbindung zum Netz', 'auth/operation-not-allowed': 'Die Anmeldung ist in Firebase noch nicht aktiviert' };
 
 /* ---------- Live ---------- */
 const liveId = () => ui.view;
@@ -235,13 +244,23 @@ const ACT = {
   next: () => { ui.day = null; Store.put('krone/meta', { ...meta(), season: meta().season + 1 }); },
   copy: async () => { const t = JSON.stringify(Store.all()); try { await navigator.clipboard.writeText(t); toast('Daten kopiert'); } catch { ask('<h2>Daten kopieren</h2><p>Text markieren und kopieren:</p><textarea id="dump" rows="8" readonly></textarea>'); $('#dump').value = t; $('#dump').select(); } },
   import: () => ask('<h2>Daten einspielen</h2><p>Gleichnamige Matches werden mit der Sicherung überschrieben.</p><textarea id="dump" rows="8" aria-label="Sicherungstext"></textarea><div class="col"><button class="gold" data-act="importok">Einspielen</button><button class="line" data-act="close">Abbrechen</button></div>'),
-  importok: () => { let d; try { d = JSON.parse($('#dump').value); } catch { return toast('Das ist keine gültige Sicherung'); }
-    const M = d?.['krone/meta']; if (!Array.isArray(M?.players) || M.players.length !== 3 || !Number.isInteger(M.season)) return toast('Das ist keine gültige Sicherung');
-    dlg.close(); for (const [p, v] of Object.entries(d)) if (p === 'krone/meta' || (/^matches\/s\d+-(d\d+-m[0-2]|final)$/.test(p) && okMatch(unpack(v)))) Store.put(p, v); toast('Daten eingespielt'); },
+  restore: () => ask('<h2>Daten übernehmen?</h2><p>Die früheren Daten dieses Geräts kommen in die gemeinsame Saison. Gleichnamige Matches und die Spielernamen werden für alle überschrieben.</p><div class="col"><button class="gold" data-act="restoreok">Übernehmen</button><button class="line" data-act="close">Abbrechen</button></div>'),
+  restoreok: () => { dlg.close(); load(Store.backup()); },
+  logout: async () => { if (Store.pending()) return toast('Es wird noch gespeichert, versuch es gleich noch mal'); await cloud?.logout(); Store.forget(); location.reload(); },
+  importok: () => { let d; try { d = JSON.parse($('#dump').value); } catch { return toast('Das ist keine gültige Sicherung'); } load(d); },
 };
+function load(d) {
+    const M = d?.['krone/meta']; if (!Array.isArray(M?.players) || M.players.length !== 3 || !Number.isInteger(M.season)) return toast('Das ist keine gültige Sicherung');
+    dlg.close(); for (const [p, v] of Object.entries(d)) if (p === 'krone/meta' || (/^matches\/s\d+-(d\d+-m[0-2]|final)$/.test(p) && okMatch(unpack(v)))) Store.put(p, v); toast('Daten eingespielt'); render();
+}
 const base = (e, x) => { const no = meta().season, d = e.id.match(/-d(\d+)-/); return { s: no, a: +e.a, b: +e.b, ...(d ? { d: +d[1] } : { final: true }), ...x }; };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b.dataset); });
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id !== 'setup') return;
+document.addEventListener('submit', async e => { e.preventDefault();
+  if (e.target.id === 'login') {
+    const b = e.target.querySelector('button'); b.disabled = true;
+    try { await cloud.login(groupEmail, $('#pw').value); $('#pw')?.blur(); } catch (x) { b.disabled = false; toast(LOGIN_ERR[x?.code] || 'Das Passwort stimmt nicht', 3000); }
+    return;
+  } if (e.target.id !== 'setup') return;
   const p = [0, 1, 2].map(i => $('#n' + i).value.trim()); if (p.some(x => !x)) return toast('Bitte drei Namen eingeben'); if (new Set(p).size < 3) return toast('Bitte drei verschiedene Namen');
   const old = meta(); document.activeElement?.blur(); Store.put('krone/meta', { ...(old || { season: 1 }), players: p }); if (old) toast('Namen gespeichert'); else { location.hash = 'saison'; render(); } });
 document.addEventListener('change', e => { if (e.target.id === 'scope') { ui.scope = e.target.value === 'all' ? 'all' : +e.target.value; e.target.blur(); render(); } if (e.target.id === 'voice') { ui.voice = e.target.value; pref('voice', ui.voice); } });
@@ -249,24 +268,42 @@ document.addEventListener('keydown', e => { if (!document.body.classList.contain
   const v = /^\d$/.test(e.key) ? e.key : { Enter: 'ok', Backspace: ui.buf ? 'del' : 'undo' }[e.key]; if (v === undefined || (v === 'ok' && !ui.buf)) return; e.preventDefault(); key(v); });
 
 /* ---------- Anzeige ---------- */
-let lock = null;
+let lock = null, shown = '';
+function net() {
+  const s = Store.status;
+  $('#net').textContent = needLogin ? '' : s.readOnly ? 'Nur Ansicht' : s.mode === 'offline' ? (cloudOn ? 'Offline, wird später gespeichert' : 'Nur auf diesem Gerät') : s.late ? 'Keine Verbindung' : Store.pending() ? 'Speichert …' : '';
+}
+const sig = () => JSON.stringify([Object.entries(Store.all()).map(([p, d]) => p + d.t).sort(), Store.status, needLogin]);
 async function wake(on) { try { if (on && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!on && lock) await lock.release(); } catch { lock = null; } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(document.body.classList.contains('play')); });
 function render() {
   const s = Store.status, h = location.hash.slice(1) || 'saison';
-  $('#net').textContent = s.readOnly ? 'Nur Ansicht' : s.mode === 'offline' ? 'Nur auf diesem Gerät' : s.late ? 'Keine Verbindung' : Store.pending() ? 'Speichert …' : '';
+  net();
   if (h !== ui.view) { ui.view = h; ui.buf = ''; ui.cur = []; scrollTo(0, 0); }
   else if (app.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
   document.body.classList.remove('play');
+  shown = sig();
+  document.querySelector('nav').hidden = needLogin;
+  if (needLogin) return viewLogin();
   if (!s.ready) { app.innerHTML = `<p class="load">${s.late ? 'Die Spielstände sind gerade nicht erreichbar. Sobald das Netz da ist, geht es weiter.' : 'Spielstände werden geladen …'}</p>`; return; }
   document.querySelectorAll('nav a').forEach(a => { if (a.hash === '#' + h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); a.hidden = !meta(); });
   if (!meta() || h === 'regeln') viewSetup(); else if (h === 'statistik') viewStats(); else if (/^s\d+-/.test(h)) viewLive(h); else viewSeason();
   wake(document.body.classList.contains('play'));
 }
-function onStore(ev) { if (ev === 'readonly') toast('Du kannst hier nur zuschauen', 3000); render(); }
+function onStore(ev) { if (ev === 'readonly') toast('Du kannst hier nur zuschauen', 3000);
+  if (sig() !== shown) render(); else net(); // unveränderte Daten nicht neu zeichnen, sonst gehen Tipper verloren
+}
+async function startCloud() {
+  Store.enterCloud(); render();
+  await Store.init(onStore, async () => {
+    cloud ??= await import('./cloud.js');
+    return cloud.connect(firebaseConfig, ok => { if (needLogin === !ok) return; needLogin = !ok; if (ok) document.activeElement?.blur?.(); render(); });
+  });
+}
+addEventListener('online', () => { if (cloudOn && Store.status.mode === 'offline') startCloud(); });
 addEventListener('hashchange', render);
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ buf: ui.buf, cur: ui.cur }));
 if (!window.claude) navigator.storage?.persist?.().catch(() => {});
-const boot = d => { render(); if (d?.cur) { ui.buf = d.buf || ''; ui.cur = d.cur; render(); } Store.init(onStore); };
+const boot = d => { render(); if (d?.cur) { ui.buf = d.buf || ''; ui.cur = d.cur; render(); } if (cloudOn) startCloud(); else Store.init(onStore); };
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
