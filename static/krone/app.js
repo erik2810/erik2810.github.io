@@ -120,7 +120,7 @@ function viewSetup() {
   app.innerHTML = `<div class="band two"><section><h2>Spieler</h2><form id="setup">${nameFields(names())}<button class="gold">Namen speichern</button></form>
   <h2 style="margin-top:36px">Ansager</h2><label for="voice">Sprache<select id="voice">${[['en', 'Englisch, wie im TV'], ['de', 'Deutsch'], ['off', 'Aus']].map(([v, l]) => `<option value="${v}" ${ui.voice === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><p style="margin-top:12px"><button class="line" data-act="testvoice">Ansage testen</button></p></section>
   <section><h2>So wird gespielt</h2><p>501 mit Doppel-Aus. Ein Satz geht an den, der zuerst 3 Legs hat (Best of 5), das Match an den, der zuerst 2 Sätze hat (Best of 3).</p><p>Pro Krone spielt jeder gegen jeden, also 3 Matches. Jeder Sieg bringt einen Punkt. Nach ${E.DAYS} Kronen ist die Saison vorbei.</p><p>Sind Platz 1 und 2 punktgleich, gibt es ein Finale. Sind alle drei gleich, bestimmen Satzdifferenz, Legdifferenz und Average die beiden Finalisten.</p>
-  <h2 style="margin-top:36px">Sicherung</h2><p>Kopiere alle Daten als Text und bewahre ihn auf. Über Einspielen kommen sie zurück.</p>${Store.status.mode === 'local' ? '<p>Alles liegt nur in diesem Browser auf diesem Gerät. Tragt deshalb immer am selben Gerät ein, legt die Seite auf den Startbildschirm und spielt von dort. Safari kann Daten sonst nach einer Woche ohne Besuch löschen. Eine Kopie nach jeder Krone schadet nie.</p>' : ''}${cloudOn ? '<p>Alle Geräte mit dem Gruppenpasswort sehen dieselbe Saison. Tragt ein Match immer nur auf einem Gerät ein, die anderen schauen live zu.</p>' : ''}<div class="row"><button class="line" data-act="copy">Daten kopieren</button><button class="line" data-act="import">Daten einspielen</button>${cloudOn ? (Store.backup() ? '<button class="line" data-act="restore">Frühere Daten dieses Geräts</button>' : '') + '<button class="line" data-act="logout">Abmelden</button>' : ''}</div></section></div>`;
+  <h2 style="margin-top:36px">Sicherung</h2><p>Kopiere alle Daten als Text und bewahre ihn auf. Über Einspielen kommen sie zurück.</p>${Store.status.mode === 'local' ? '<p>Alles liegt nur in diesem Browser auf diesem Gerät. Tragt deshalb immer am selben Gerät ein, legt die Seite auf den Startbildschirm und spielt von dort. Safari kann Daten sonst nach einer Woche ohne Besuch löschen. Eine Kopie nach jeder Krone schadet nie.</p>' : ''}${cloudOn ? '<p>Alle Geräte mit dem Gruppenpasswort sehen dieselbe Saison. Tragt ein Match immer nur auf einem Gerät ein, die anderen schauen live zu.</p>' : ''}<div class="row"><button class="line" data-act="copy">Daten kopieren</button><button class="line" data-act="import">Daten einspielen</button>${cloudOn ? (Store.backup() ? '<button class="line" data-act="restore">Frühere Daten dieses Geräts</button>' : '') + '<button class="line" data-act="logout">Abmelden</button>' : ''}</div><p style="margin-top:22px"><button class="red" data-act="wipe">Saison ${m.season} löschen</button></p></section></div>`;
 }
 
 function viewLogin() {
@@ -157,14 +157,14 @@ function viewLive(id) {
   const checkBtn = ui.mode === 'sum' && !ui.buf && E.canFinish(rest) ? '<button data-act="check">Check!</button>' : '';
   const b = (v, l = v, c = '') => `<button class="${c}" data-act="key" data-v="${v}">${l}</button>`;
   const pad = ui.mode === 'sum'
-    ? `<div class="q">${[26, 41, 45, 60, 81, 85, 100, 121, 140, 180].map(q => `<button data-act="quick" data-v="${q}">${q}</button>`).join('')}</div>
+    ? `<div class="q">${[22, 26, 30, 41, 45, 57, 60, 81, 85, 100].map(q => `<button data-act="quick" data-v="${q}">${q}</button>`).join('')}</div>
       <div class="k">${b(1)}${b(2)}${b(3)}${b('del', 'Löschen', 'w')}${b(4)}${b(5)}${b(6)}${b('rest', 'ist Rest', 'w')}${b(7)}${b(8)}${b(9)}${b('bust', 'Bust', 'w')}${b('undo', 'Korrektur', 'w')}${b(0)}<button class="gold" style="grid-column:span 2" data-act="key" data-v="ok">${ui.buf ? 'Eintragen' : 'Keine Punkte'}</button></div>`
     : `<div class="m">${[['S', 'Single'], ['D', 'Double'], ['T', 'Triple']].map(([k, l]) => `<button class="${ui.mult === k ? 'sel' : ''}" aria-pressed="${ui.mult === k}" data-act="mult" data-v="${k}">${l}</button>`).join('')}<button data-act="key" data-v="undo">Korrektur</button></div>
       <div class="d">${[...Array(20)].map((_, i) => `<button data-act="dart" data-v="${i + 1}">${i + 1}</button>`).join('')}<button data-act="dart" data-v="25" ${ui.mult === 'T' ? 'disabled' : ''}>${ui.mult === 'D' ? 'Bull' : '25'}</button></div>
       <div class="m"><button style="grid-column:span 2" data-act="dart" data-v="0">Daneben</button><button style="grid-column:span 2" data-act="key" data-v="bust">Bust</button></div>`;
-  const rows = []; for (const v of st.leg.visits) rows.push(`<tr><td>${esc(pn[v.p])}</td><td>${v.bust ? 'Bust' : v.score}</td><td>${v.after}</td></tr>`);
+  const log = [0, 1].map(i => `<ol aria-label="Aufnahmen von ${esc(pn[i])}">${st.leg.visits.filter(v => v.p === i).reverse().map(v => `<li><b>${v.bust ? 'Bust' : v.score}</b><span>${v.after}</span></li>`).join('')}</ol>`).join('');
   app.innerHTML = `<div class="live"><div class="bar"><button data-act="back">‹ Saison</button><span>${title}, Satz ${st.sets.length}, Leg ${set[0] + set[1] + 1}</span><button data-act="mode">${ui.mode === 'sum' ? 'Einzeldarts' : 'Summe'}</button><button data-act="voice" aria-label="Ansager umschalten">Ton ${({ en: 'EN', de: 'DE', off: 'aus' })[ui.voice]}</button></div>
-  <div class="pl">${pan(0)}${pan(1)}</div><div class="side"><div class="way">${strip}${checkBtn}</div><div class="pad">${pad}</div>${rows.length ? `<div class="log"><table><thead><tr><th>Aufnahmen im Leg</th><th>Punkte</th><th>Rest</th></tr></thead><tbody>${rows.reverse().join('')}</tbody></table></div>` : ''}</div></div>`;
+  <div class="pl">${pan(0)}${pan(1)}</div><div class="log">${log}</div><div class="side"><div class="way">${strip}${checkBtn}</div><div class="pad">${pad}</div></div></div>`;
 }
 
 function commit(raw) {
@@ -241,6 +241,9 @@ const ACT = {
   undo, del: () => ask('<h2>Match löschen?</h2><p>Alle Aufnahmen dieses Matches gehen verloren. Danach kann es neu gespielt werden.</p><div class="col"><button class="red" data-act="delok">Endgültig löschen</button><button class="line" data-act="close">Abbrechen</button></div>'),
   delok: () => { dlg.close(); const id = liveId(); ACT.back(); Store.remove('matches/' + id); },
   close: () => dlg.close(),
+  wipe: () => { const n = seasonPaths().length; if (!n) return toast('In dieser Saison ist noch nichts eingetragen');
+    ask(`<h2>Saison ${meta().season} löschen?</h2><p>${n === 1 ? 'Ein Match wird' : n + ' Matches werden'} endgültig gelöscht${cloudOn ? ', und zwar für alle Geräte' : ''}. Die Namen${meta().season > 1 ? ' und frühere Saisons' : ''} bleiben.</p><p>Willst du die Daten behalten, brich ab und tippe zuerst auf „Daten kopieren“.</p><div class="col"><button class="red" data-act="wipeok">Endgültig löschen</button><button class="line" data-act="close">Abbrechen</button></div>`); },
+  wipeok: () => { dlg.close(); const p = seasonPaths(); p.forEach(Store.remove); if (Store.status.readOnly) return; ui.day = null; toast(p.length === 1 ? 'Ein Match gelöscht' : `${p.length} Matches gelöscht`); },
   next: () => { ui.day = null; Store.put('krone/meta', { ...meta(), season: meta().season + 1 }); },
   copy: async () => { const t = JSON.stringify(Store.all()); try { await navigator.clipboard.writeText(t); toast('Daten kopiert'); } catch { ask('<h2>Daten kopieren</h2><p>Text markieren und kopieren:</p><textarea id="dump" rows="8" readonly></textarea>'); $('#dump').value = t; $('#dump').select(); } },
   import: () => ask('<h2>Daten einspielen</h2><p>Gleichnamige Matches werden mit der Sicherung überschrieben.</p><textarea id="dump" rows="8" aria-label="Sicherungstext"></textarea><div class="col"><button class="gold" data-act="importok">Einspielen</button><button class="line" data-act="close">Abbrechen</button></div>'),
@@ -253,6 +256,7 @@ function load(d) {
     const M = d?.['krone/meta']; if (!Array.isArray(M?.players) || M.players.length !== 3 || !Number.isInteger(M.season)) return toast('Das ist keine gültige Sicherung');
     dlg.close(); for (const [p, v] of Object.entries(d)) if (p === 'krone/meta' || (/^matches\/s\d+-(d\d+-m[0-2]|final)$/.test(p) && okMatch(unpack(v)))) Store.put(p, v); toast('Daten eingespielt'); render();
 }
+const seasonPaths = () => Object.keys(Store.all()).filter(p => p.startsWith(`matches/s${meta().season}-`));
 const base = (e, x) => { const no = meta().season, d = e.id.match(/-d(\d+)-/); return { s: no, a: +e.a, b: +e.b, ...(d ? { d: +d[1] } : { final: true }), ...x }; };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b.dataset); });
 document.addEventListener('submit', async e => { e.preventDefault();
