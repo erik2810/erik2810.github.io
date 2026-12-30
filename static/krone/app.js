@@ -7,6 +7,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('krone-' + k); localStorage.setItem('krone-' + k, v); } catch { return null; } };
 const f1 = n => n == null ? '-' : n.toFixed(1).replace('.', ',');
 const pct = n => n == null ? '-' : Math.round(n) + ' %';
+const pc = i => `--p:var(--p${i})`; // Flight-Farbe des Spielers
 const DART = d => d === 'M' ? '0' : d === 'D25' ? 'Bull' : d === 'S25' ? '25' : d[0] === 'S' ? d.slice(1) : d;
 
 const cloudOn = !!firebaseConfig && !window.claude?.use;
@@ -42,25 +43,21 @@ dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
 /* ---------- Saison ---------- */
 function crown(S, n) {
-  const top = Math.max(6, ...S.stats.map(s => s.points)), y = S.stats.map(s => 205 - 145 * s.points / top), x = [70, 300, 530];
-  const v = [[40, 290], [185, 236], [415, 236], [560, 290]];
-  const face = i => `<path d="M${v[i]}L${x[i]} ${y[i]}L${v[i + 1]}V292H${v[i][0]}Z" fill="#f5c23e"/><path d="M${x[i]} ${y[i]}L${v[i + 1]}V292H${x[i]}Z" fill="#d99a1c"/>`;
-  const sz = Math.min(30, 240 / Math.max(6, ...n.map(a => a.length)) );
-  return `<svg viewBox="0 0 600 352" role="img" aria-label="${esc(n.map((a, i) => a + ' ' + S.stats[i].points + ' Punkte').join(', '))}">
-  <ellipse cx="300" cy="343" rx="268" ry="8" fill="#7d0b1d"/>${[0, 1, 2].map(face).join('')}
-  <path d="M36 286H564L556 342H44Z" fill="#fbdc7e"/><path d="M300 286H564L556 342H300Z" fill="#f0c04a"/>
-  ${[0, 1, 2].map(i => `<circle cx="${x[i]}" cy="${y[i]}" r="34" fill="#1b1212"/><circle cx="${x[i]}" cy="${y[i]}" r="34" fill="none" stroke="#fbdc7e" stroke-width="5"/>
-  <text x="${x[i]}" y="${y[i] + 13}" text-anchor="middle" font-family="Saira Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="38" fill="#fff">${S.stats[i].points}</text>
-  <text x="${[132, 300, 468][i]}" y="323" text-anchor="middle" font-family="Saira Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="${sz}" fill="#241604">${esc(n[i])}</text>`).join('')}</svg>`;
+  // Drei Zacken in Gold, Silber und Bronze nach Platz, Höhe nach Punkten, Kugel in der Spielerfarbe
+  const top = Math.max(6, ...S.stats.map(s => s.points)), x = [112, 300, 488], tip = [58, 300, 542], font = 'font-family="Inter,Saira Condensed,Arial Narrow,sans-serif" font-weight="800" text-anchor="middle"';
+  const y = S.stats.map(s => 166 - 118 * s.points / top), sz = Math.min(28, 240 / Math.max(6, ...n.map(a => a.length)));
+  const prong = i => { const l = x[i] - 94, r = x[i] + 94, c = `var(--m${S.place[i] || 0})`; return `<path d="M${l} 282V${i ? 206 : 190}L${tip[i]} ${y[i]}L${r} ${i < 2 ? 206 : 190}V282Z" fill="${c}"/><circle cx="${tip[i]}" cy="${y[i] - 8}" r="17" fill="var(--p${i})"/>`; };
+  return `<svg viewBox="0 0 600 352" role="img" aria-label="${esc(n.map((a, i) => a + ' ' + S.stats[i].points + ' Punkte' + (S.place[i] ? ', Platz ' + S.place[i] : '')).join(', '))}">${[0, 1, 2].map(i => prong(i) + `<text x="${x[i]}" y="263" ${font} font-size="54" fill="var(${S.place[i] ? '--dark' : '--ink'})">${S.stats[i].points}</text>`).join('')}
+  <rect x="18" y="292" width="564" height="54" rx="16" fill="var(--ink)"/>${[0, 1, 2].map(i => `<text x="${x[i]}" y="${319 + sz * .36}" ${font} font-size="${sz}" fill="var(--dark)">${esc(n[i])}</text>`).join('')}</svg>`;
 }
 const setLine = st => st.sets.map(s => s.join(':')).join(', ');
 function matchRow(id, a, b, m, n) {
   const st = m && E.replay(m), w = st?.winner;
-  const nm = (p, i) => `<span class="${w === i ? 'won' : ''}">${esc(n[p])}</span>`;
+  const nm = (p, i) => `<span class="who ${w === 1 - i ? 'lost' : ''}" style="${pc(p)}">${esc(n[p])}</span>`;
   const info = !m ? 'Noch nicht gespielt' : w === null ? `Läuft: ${st.setWins.join(':')} Sätze, ${st.sets.at(-1).join(':')} Legs` : `${st.setWins.join(':')} Sätze (${setLine(st)})`;
   const btn = !m ? `<button class="gold" data-act="start" data-id="${id}" data-a="${a}" data-b="${b}">Anwerfen</button>`
     : `<button class="${w === null ? 'gold' : 'line'}" data-act="open" data-id="${id}">${w === null ? 'Weiter' : 'Ansehen'}</button>`;
-  return `<div class="match"><div><strong>${nm(m ? m.a : a, 0)} gegen ${nm(m ? m.b : b, 1)}</strong><small>${info}</small></div>${btn}</div>`;
+  return `<div class="match"><div><strong>${nm(m ? m.a : a, 0)} ${nm(m ? m.b : b, 1)}</strong><small>${info}</small></div>${btn}</div>`;
 }
 function viewSeason() {
   const n = names(), no = meta().season, S = E.season(no, matches());
@@ -79,10 +76,10 @@ function viewSeason() {
   <div class="band two"><section><div class="dayhead"><h2>Krone ${d}</h2><button data-act="day" data-d="${d - 1}" aria-label="Vorheriger Spieltag" ${d < 2 ? 'disabled' : ''}>‹</button><button data-act="day" data-d="${d + 1}" aria-label="Nächster Spieltag" ${d >= E.DAYS ? 'disabled' : ''}>›</button></div>
   ${order.map(p => { const id = E.matchId(no, d, p); return matchRow(id, ...E.PAIRS[p], match(id), n); }).join('')}${king}</section>
   <section><h2>Tabelle</h2><table><thead><tr><th>Spieler</th><th>Punkte</th><th>Sätze</th><th>Legs</th><th>Kronen</th><th>Average</th></tr></thead><tbody>
-  ${S.order.map(i => { const s = S.stats[i]; return `<tr><td class="name">${esc(n[i])}</td><td><b>${s.points}</b></td><td>${sgn(s.setsW, s.setsL)}</td><td>${sgn(s.legsW, s.legsL)}</td><td>${s.kronen}</td><td>${f1(E.avg(s))}</td></tr>`; }).join('')}</tbody></table>
+  ${S.order.map(i => { const s = S.stats[i]; return `<tr><td class="name"><div class="pos">${S.place[i] ? `<span class="medal" style="--c:var(--m${S.place[i]})" aria-label="Platz ${S.place[i]}">${S.place[i]}</span>` : ''}<span class="who" style="${pc(i)}">${esc(n[i])}</span></div></td><td><b>${s.points}</b></td><td>${sgn(s.setsW, s.setsL)}</td><td>${sgn(s.legsW, s.legsL)}</td><td>${s.kronen}</td><td>${f1(E.avg(s))}</td></tr>`; }).join('')}</tbody></table>
   <p class="note">Bei Punktgleichheit sortieren Satz- und Legdifferenz die Tabelle. Um Platz 1 entscheidet das Finale.</p></section></div>
   <div class="band up"><h2>Punkte je Krone</h2><table class="days"><thead><tr><th></th>${S.days.map((_, i) => `<th class="${i + 1 === d ? 'on' : ''}"><button data-act="day" data-d="${i + 1}" aria-label="Krone ${i + 1} zeigen">${i + 1}</button></th>`).join('')}</tr></thead><tbody>
-  ${n.map((a, p) => `<tr><td>${esc(a)}</td>${S.days.map(x => `<td><i class="${x.pts[p] ? 'p' + x.pts[p] : ''}">${x.done ? x.pts[p] : ''}</i></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  ${n.map((a, p) => `<tr style="${pc(p)}"><td><span class="who">${esc(a)}</span></td>${S.days.map(x => `<td><i class="${x.pts[p] ? 'p' + x.pts[p] : ''}">${x.done ? x.pts[p] : ''}</i></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- Statistik ---------- */
@@ -91,8 +88,8 @@ const ROWS = [
   ['Scoring'], ['Average (3 Darts)', E.avg, s => f1(E.avg(s))], ['Average erste 9 Darts', E.first9, s => f1(E.first9(s))], ['Höchste Aufnahme', s => s.highScore], ['180er', s => s.c180], ['140 bis 179', s => s.c140], ['100 bis 139', s => s.c100], ['60 bis 99', s => s.c60],
   ['Checkout'], ['Checkout-Quote', E.quote, s => pct(E.quote(s))], ['Höchstes Finish', s => s.highFinish], ['Kürzestes Leg (Darts)', s => s.bestLeg ? -s.bestLeg : null, s => s.bestLeg || '-'], ['Überworfen', s => null, s => s.busts],
 ];
-function statTable(stats, heads) {
-  return `<table class="stats"><thead><tr><th></th>${heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${ROWS.filter(r => !(r[0] === 'Tageskronen' && stats[0].kronen === undefined)).map(([l, val, show]) => {
+function statTable(stats, heads, ids = [0, 1, 2]) {
+  return `<table class="stats"><thead><tr><th></th>${heads.map((h, i) => `<th><span class="who" style="${pc(ids[i])}">${esc(h)}</span></th>`).join('')}</tr></thead><tbody>${ROWS.filter(r => !(r[0] === 'Tageskronen' && stats[0].kronen === undefined)).map(([l, val, show]) => {
     if (!val) return `<tr class="g"><td colspan="${heads.length + 1}">${l}</td></tr>`;
     const v = stats.map(val), top = Math.max(...v.filter(x => x != null)), uniq = v.some(x => x !== top);
     return `<tr><td>${l}</td>${stats.map((s, i) => `<td class="${v[i] != null && v[i] === top && uniq && v[i] !== 0 ? 'best' : ''}">${show ? show(s) : v[i]}</td>`).join('')}</tr>`;
@@ -104,8 +101,8 @@ function viewStats() {
   const list = ms.filter(m => (scope === 'all' || m.s === scope) && E.replay(m).winner !== null);
   const stats = E.collect(list), per = seasons.map(s => E.season(s, ms));
   stats.forEach((s, i) => { s.kronen = (scope === 'all' ? per : [per[scope - 1]]).reduce((a, x) => a + x.stats[i].kronen, 0); });
-  const duels = E.PAIRS.map(([a, b]) => { const w = [0, 0]; for (const m of list) if ([a, b].includes(m.a) && [a, b].includes(m.b)) { const x = E.replay(m).winner ? m.b : m.a; w[x === a ? 0 : 1]++; } return `<div class="duel"><div><span style="all:unset">${esc(n[a])} ${w[0]}</span><span style="all:unset">${w[1]} ${esc(n[b])}</span></div><span><i style="flex:${w[0]}"></i><i style="flex:${w[1]}"></i></span></div>`; }).join('');
-  const hall = per.map((s, i) => s.champion === null ? '' : `<tr><td>Saison ${i + 1}</td><td class="name">${esc(n[s.champion])}</td></tr>`).join('');
+  const duels = E.PAIRS.map(([a, b]) => { const w = [0, 0]; for (const m of list) if ([a, b].includes(m.a) && [a, b].includes(m.b)) { const x = E.replay(m).winner ? m.b : m.a; w[x === a ? 0 : 1]++; } return `<div class="duel"><div><span style="all:unset">${esc(n[a])} ${w[0]}</span><span style="all:unset">${w[1]} ${esc(n[b])}</span></div><span><i style="flex:${w[0]};background:var(--p${a})"></i><i style="flex:${w[1]};background:var(--p${b})"></i></span></div>`; }).join('');
+  const hall = per.map((s, i) => s.champion === null ? '' : `<tr><td>Saison ${i + 1}</td><td class="name"><span class="who" style="${pc(s.champion)}">${esc(n[s.champion])}</span></td></tr>`).join('');
   app.innerHTML = `<div class="band"><div class="top"><h1>Statistik</h1><select id="scope" aria-label="Zeitraum">${seasons.reverse().map(s => `<option value="${s}" ${s === scope ? 'selected' : ''}>Saison ${s}</option>`).join('')}<option value="all" ${scope === 'all' ? 'selected' : ''}>Alle Saisons</option></select></div>
   ${list.length ? '' : '<p>Noch kein Match beendet. Die Werte füllen sich mit dem ersten Ergebnis.</p>'}
   <div class="two"><section>${statTable(stats, n)}<p class="note">Checkout-Quote: Anteil der Aufnahmen, die ein mögliches Finish (höchstens 170 Rest) auch beendet haben. Nachgetragene Ergebnisse zählen nur für Siege, Sätze und Legs.</p></section>
@@ -145,13 +142,13 @@ function viewLive(id) {
   const stats = [0, 1].map(i => E.addStats(E.blank(), st, i));
   const title = m.final ? 'Finale' : `Krone ${m.d}`;
   if (st.winner !== null) {
-    app.innerHTML = `<div class="band hero end"><div><h1>${esc(pn[st.winner])} gewinnt</h1><p>${title}, Saison ${m.s}. Sätze: ${setLine(st)}</p><button class="gold" data-act="back">Zur Saison</button></div><div class="set">${st.setWins.join(' : ')}</div></div>
-    <div class="band">${m.r ? '<p>Dieses Ergebnis wurde nachgetragen, daher gibt es keine Wurfstatistik.</p>' : statTable(stats, pn)}<div class="row" style="margin-top:26px">${m.r ? '' : '<button class="line" data-act="undo">Letzte Aufnahme zurücknehmen</button>'}<button class="line" data-act="del">Match löschen</button></div></div>`;
+    app.innerHTML = `<div class="band hero end" style="${pc(st.winner ? m.b : m.a)}"><div><h1>${esc(pn[st.winner])} gewinnt</h1><p>${title}, Saison ${m.s}. Sätze: ${setLine(st)}</p><button class="gold" data-act="back">Zur Saison</button></div><div class="set">${st.setWins.join(' : ')}</div></div>
+    <div class="band">${m.r ? '<p>Dieses Ergebnis wurde nachgetragen, daher gibt es keine Wurfstatistik.</p>' : statTable(stats, pn, [m.a, m.b])}<div class="row" style="margin-top:26px">${m.r ? '' : '<button class="line" data-act="undo">Letzte Aufnahme zurücknehmen</button>'}<button class="line" data-act="del">Match löschen</button></div></div>`;
     return;
   }
   const p = st.turn, rest = st.rest[p] - ui.cur.reduce((a, d) => a + E.dartValue(d), 0), set = st.sets.at(-1);
   const pan = i => { const last = st.leg.visits.filter(v => v.p === i).at(-1);
-    return `<section class="${i === p ? 'on' : ''} ${st.leg.starter === i ? 'st' : ''}"><h2>${esc(pn[i])}</h2><div class="rest">${i === p ? rest : st.rest[i]}</div><dl><div><dt>Sätze</dt><dd>${st.setWins[i]}</dd></div><div><dt>Legs</dt><dd>${set[i]}</dd></div><div><dt>Ø</dt><dd>${f1(E.avg(stats[i]))}</dd></div><div><dt>Zuletzt</dt><dd>${last ? last.bust ? 'Bust' : last.score : '-'}</dd></div></dl></section>`; };
+    return `<section style="${pc(i ? m.b : m.a)}" class="${i === p ? 'on' : ''} ${st.leg.starter === i ? 'st' : ''}"><h2>${esc(pn[i])}</h2><div class="rest">${i === p ? rest : st.rest[i]}</div><dl><div><dt>Sätze</dt><dd>${st.setWins[i]}</dd></div><div><dt>Legs</dt><dd>${set[i]}</dd></div><div><dt>Ø</dt><dd>${f1(E.avg(stats[i]))}</dd></div><div><dt>Zuletzt</dt><dd>${last ? last.bust ? 'Bust' : last.score : '-'}</dd></div></dl></section>`; };
   const cur = ui.cur.length ? `<ol class="cur" aria-label="Geworfen">${ui.cur.map(d => `<li>${DART(d)}</li>`).join('')}</ol>` : '';
   const strip = ui.buf ? `<span class="in">${ui.buf}</span><small>${+ui.buf <= rest ? 'Rest danach: ' + (rest - ui.buf) : 'Mehr als der Rest'}</small>` : (cur + route(rest, 3 - ui.cur.length)) || `<small>${esc(pn[p])} wirft. ${ui.mode === 'sum' ? 'Aufnahme antippen oder eintippen.' : 'Jeden Dart einzeln antippen.'}</small>`;
   const checkBtn = ui.mode === 'sum' && !ui.buf && E.canFinish(rest) ? '<button data-act="check">Check!</button>' : '';
@@ -163,7 +160,7 @@ function viewLive(id) {
       <div class="d">${[...Array(20)].map((_, i) => `<button data-act="dart" data-v="${i + 1}">${i + 1}</button>`).join('')}<button data-act="dart" data-v="25" ${ui.mult === 'T' ? 'disabled' : ''}>${ui.mult === 'D' ? 'Bull' : '25'}</button></div>
       <div class="m"><button style="grid-column:span 2" data-act="dart" data-v="0">Daneben</button><button style="grid-column:span 2" data-act="key" data-v="bust">Bust</button></div>`;
   const log = [0, 1].map(i => `<ol aria-label="Aufnahmen von ${esc(pn[i])}">${st.leg.visits.filter(v => v.p === i).reverse().map(v => `<li><b>${v.bust ? 'Bust' : v.score}</b><span>${v.after}</span></li>`).join('')}</ol>`).join('');
-  app.innerHTML = `<div class="live"><div class="bar"><button data-act="back">‹ Saison</button><span>${title}, Satz ${st.sets.length}, Leg ${set[0] + set[1] + 1}</span><button data-act="mode">${ui.mode === 'sum' ? 'Einzeldarts' : 'Summe'}</button><button data-act="voice" aria-label="Ansager umschalten">Ton ${({ en: 'EN', de: 'DE', off: 'aus' })[ui.voice]}</button></div>
+  app.innerHTML = `<div class="live" style="${pc(p ? m.b : m.a)}"><div class="bar"><button data-act="back">‹ Saison</button><span>${title}, Satz ${st.sets.length}, Leg ${set[0] + set[1] + 1}</span><button data-act="mode">${ui.mode === 'sum' ? 'Einzeldarts' : 'Summe'}</button><button data-act="voice" aria-label="Ansager umschalten">Ton ${({ en: 'EN', de: 'DE', off: 'aus' })[ui.voice]}</button></div>
   <div class="pl">${pan(0)}${pan(1)}</div><div class="log">${log}</div><div class="side"><div class="way">${strip}${checkBtn}</div><div class="pad">${pad}</div></div></div>`;
 }
 

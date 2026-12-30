@@ -180,6 +180,9 @@ export function season(no, all) {
   if (final && !(finalists.includes(final.a) && finalists.includes(final.b))) final = null;
   let champion = complete && !tie ? order[0] : null;
   if (final) { const w = replay(final).winner; if (w !== null) champion = w ? final.b : final.a; }
+  // Platzierung: wie die Tabelle, nur der Finalsieger steht immer oben. Ohne Ergebnis gibt es keine Plätze.
+  const table = champion === null ? order : [champion, ...order.filter(i => i !== champion)];
+  const place = [0, 1, 2].map(i => done ? table.indexOf(i) + 1 : null);
   const open = days.findIndex(d => d.done < 3);
-  return { stats, days, order, done, complete, tie, finalists, final, champion, currentDay: open < 0 ? DAYS : open + 1 };
+  return { stats, days, order: table, place, done, complete, tie, finalists, final, champion, currentDay: open < 0 ? DAYS : open + 1 };
 }
