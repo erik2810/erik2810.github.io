@@ -51,13 +51,22 @@
       const salt = Uint8Array.from(atob(meta.salt), (c) => c.charCodeAt(0));
       const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(field.value.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
       const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: meta.iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-      const { page, files } = JSON.parse(new TextDecoder().decode(await open(key, sealed)));
+      const { shell, pages, files } = JSON.parse(new TextDecoder().decode(await open(key, sealed)));
       const urls = {};
       window.vaultFile = async (name) => (urls[name] ??= URL.createObjectURL(
         new Blob([await open(key, await (await get(files[name].id)).arrayBuffer())], { type: 'application/pdf' })));
-      document.open();
-      document.write(page);
-      document.close();
+      let shown;
+      window.vaultPage = () => {
+        const wanted = location.hash.replace(/^#\//, '');
+        const id = Object.hasOwn(pages, wanted) ? wanted : 'home';
+        if (id === shown) return;
+        shown = id;
+        document.open();
+        document.write(shell[0] + pages[id].title + shell[1] + pages[id].body + shell[2]);
+        document.close();
+        scrollTo(0, 0);
+      };
+      window.vaultPage();
     } catch (err) {
       msg.textContent = err.name === 'OperationError' ? 'That passphrase does not open this page. Check for typos and try again.'
         : 'The page could not be loaded. Check your connection and try again.';
