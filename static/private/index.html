@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>Private</title>
 <style>
-  :root { color-scheme: light dark; --page: #eaf0f7; --ink: #0d1b3e; --field: #fff; --edge: #4a5878; --go: #1f5fbf; --on: #fff; --bad: #a83b00; }
-  @media (prefers-color-scheme: dark) { :root { --page: #091127; --ink: #e6ecf8; --field: #0f1a33; --edge: #a3b1cd; --go: #5b93ea; --on: #091127; --bad: #f0935a; } }
+  :root { color-scheme: light dark; --page: #eaf0f7; --ink: #0d1b3e; --field: #fff; --edge: #4a5878; --go: #1f5fbf; --on: #fff; --bad: #a83b00; --sim-cool: #2f6fd0; --sim-warm: #c4570a; --sim-mid: #7d93bb; }
+  @media (prefers-color-scheme: dark) { :root { --page: #060d20; --ink: #e6ecf8; --field: #0f1a33; --edge: #a3b1cd; --go: #5b93ea; --on: #091127; --bad: #f0935a; --sim-cool: #4f8dff; --sim-warm: #ff8a3d; --sim-mid: #8fa6d6; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--page); color: var(--ink); font: 1.125rem/1.5 'STIX Two Text', Georgia, serif; }
   form { width: min(23rem, 100vw - 2.5rem); }
@@ -19,6 +19,8 @@
   button:disabled { opacity: .65; cursor: progress; }
   :focus-visible { outline: 3px solid var(--bad); outline-offset: 2px; }
   p { min-height: 3em; margin: .7rem 0 0; color: var(--bad); }
+  form { position: relative; padding: 1.6rem 1.6rem .4rem; border-radius: 12px; background: color-mix(in srgb, var(--page) 82%, transparent); }
+  .stage { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
   .user { position: absolute; left: -999px; }
 </style>
 </head>
@@ -31,6 +33,13 @@
   <p id="m" role="alert"></p>
 </form>
 <script>
+// The picture behind the form is optional: without it the form works the same.
+window.engine = import('./engine.js?v=55b2b13b90').then(async (m) => {
+  const stage = await m.start();
+  if (document.getElementById('f')) { stage.attach(); stage.show(m.quiet); }
+  return stage;
+});
+window.engine.catch(() => {});
 (() => {
   const get = async (path) => {
     const r = await fetch(path, { cache: 'no-cache' });
